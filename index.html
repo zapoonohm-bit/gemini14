@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Aura Living | Small Shop Demo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; scroll-behavior: smooth; }
+        .brand-font { font-family: 'Playfair Display', serif; }
+        .btn-hover { transition: all 0.2s ease; }
+        .product-img { transition: transform 0.6s ease; }
+        .product-card:hover .product-img { transform: scale(1.04); }
+    </style>
+</head>
+<body class="bg-[#FCFCFB] text-[#1A1A1A]">
+
+    <nav class="fixed w-full z-50 bg-white/80 backdrop-blur border-b border-gray-100">
+        <div class="max-w-7xl mx-auto px-6 md:px-8 h-20 flex justify-between items-center">
+            <div class="brand-font text-2xl font-semibold tracking-tight">AURA.</div>
+            <div class="hidden md:flex space-x-10 text-[11px] uppercase tracking-[0.2em] font-medium">
+                <a href="#products" class="hover:opacity-60">Products</a>
+                <a href="#" class="hover:opacity-60">About</a>
+            </div>
+            <div class="flex items-center space-x-6">
+                <button id="open-cart" class="relative">
+                    <span>Cart</span>
+                    <span id="cart-count" class="ml-1 bg-black text-white px-1.5 py-0.5 rounded-full text-[9px]">0</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <header class="pt-24 pb-12">
+        <div class="max-w-7xl mx-auto px-6 md:px-8">
+            <h1 class="brand-font text-4xl md:text-6xl">Welcome to the Demo Shop</h1>
+            <p class="mt-4 text-gray-600">Open-source single-file shop: add to cart, persist, and checkout (demo only).</p>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-6 md:px-8 pb-20">
+        <section id="products" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+            <div id="products-grid" class="col-span-3"></div>
+        </section>
+    </main>
+
+    <footer class="border-t border-gray-100 py-10 px-6">
+        <div class="max-w-7xl mx-auto text-sm text-gray-500">Demo shop — no payment processing. Clone and extend for production.</div>
+    </footer>
+
+    <!-- Cart Sidebar -->
+    <aside id="cart-sidebar" class="fixed right-0 top-0 h-full w-full max-w-md bg-white shadow-lg transform translate-x-full transition-transform">
+        <div class="p-6 h-full flex flex-col">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-semibold">Your Cart</h3>
+                <button id="close-cart" class="text-gray-600">Close</button>
+            </div>
+            <div id="cart-items" class="flex-1 overflow-auto space-y-4"></div>
+            <div class="mt-4">
+                <div class="flex justify-between items-center mb-4">
+                    <div class="text-sm text-gray-600">Subtotal</div>
+                    <div id="cart-subtotal" class="text-lg font-medium">$0.00</div>
+                </div>
+                <button id="checkout-btn" class="w-full bg-black text-white py-3">Checkout</button>
+            </div>
+            <form id="checkout-form" class="mt-6 hidden" autocomplete="off">
+                <h4 class="mb-3 font-semibold">Checkout</h4>
+                <input required name="name" placeholder="Full name" class="w-full mb-2 p-2 border" />
+                <input required name="email" type="email" placeholder="Email" class="w-full mb-2 p-2 border" />
+                <textarea required name="address" placeholder="Shipping address" class="w-full mb-2 p-2 border"></textarea>
+                <div class="flex space-x-2">
+                    <button type="submit" class="flex-1 bg-green-600 text-white py-2">Place Order</button>
+                    <button type="button" id="cancel-checkout" class="flex-1 border py-2">Cancel</button>
+                </div>
+            </form>
+            <div id="order-confirm" class="mt-6 hidden">
+                <h4 class="font-semibold">Order placed</h4>
+                <p class="text-sm text-gray-600">Thank you — this is a demo confirmation.</p>
+            </div>
+        </div>
+    </aside>
+
+    <script>
+        const PRODUCTS = [
+            { id: 'p1', title: 'Ethereal Oak Chair', price: 1850, img: 'https://images.unsplash.com/photo-1592078615290-033ee584e267?auto=format&fit=crop&q=80&w=1000', desc: 'Handcrafted Wood' },
+            { id: 'p2', title: 'Monolith Lounge', price: 4200, img: 'https://images.unsplash.com/photo-1550581190-9c1c48d21d6c?auto=format&fit=crop&q=80&w=1000', desc: 'Raw Linen Finish' },
+            { id: 'p3', title: 'Horizon Console', price: 2900, img: 'https://images.unsplash.com/photo-1538688549192-f4d38ee71c4e?auto=format&fit=crop&q=80&w=1000', desc: 'Brushed Aluminum' },
+            { id: 'p4', title: 'Minimal Vase', price: 120, img: 'https://images.unsplash.com/photo-1505691723518-36a3a14b3a3d?auto=format&fit=crop&q=80&w=1000', desc: 'Hand-glazed ceramic' }
+        ];
+
+        const STORAGE_KEY = 'demo-shop-cart';
+
+        function formatPrice(centsOrNumber) {
+            const n = Number(centsOrNumber);
+            return '$' + n.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        }
+
+        function loadCart() {
+            try {
+                return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function saveCart(cart) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(cart));
+            updateCartCount(cart);
+        }
+
+        function updateCartCount(cart) {
+            const count = Object.values(cart).reduce((s, v) => s + v, 0);
+            document.getElementById('cart-count').innerText = count;
+        }
+
+        function renderProducts() {
+            const container = document.getElementById('products-grid');
+            container.innerHTML = '';
+            const grid = document.createElement('div');
+            grid.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8';
+            PRODUCTS.forEach(p => {
+                const card = document.createElement('div');
+                card.className = 'product-card bg-white p-4 rounded shadow-sm';
+                card.innerHTML = `
+                    <div class="overflow-hidden mb-4"><img src="${p.img}" class="product-img w-full h-56 object-cover rounded" alt="${p.title}"></div>
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <h3 class="brand-font text-lg">${p.title}</h3>
+                            <p class="text-xs text-gray-500">${p.desc}</p>
+                        </div>
+                        <div class="text-sm font-medium">${formatPrice(p.price)}</div>
+                    </div>
+                    <button data-id="${p.id}" class="add-to-cart mt-4 w-full border border-gray-200 py-3 text-[12px] uppercase">Add to Cart</button>
+                `;
+                grid.appendChild(card);
+            });
+            container.appendChild(grid);
+        }
+
+        function openCart() { document.getElementById('cart-sidebar').style.transform = 'translateX(0)'; }
+        function closeCart() { document.getElementById('cart-sidebar').style.transform = 'translateX(100%)'; }
+
+        function renderCartItems() {
+            const cart = loadCart();
+            const itemsDiv = document.getElementById('cart-items');
+            itemsDiv.innerHTML = '';
+            let subtotal = 0;
+            Object.keys(cart).forEach(id => {
+                const qty = cart[id];
+                const product = PRODUCTS.find(p => p.id === id);
+                if (!product) return;
+                subtotal += product.price * qty;
+                const el = document.createElement('div');
+                el.className = 'flex items-center space-x-3';
+                el.innerHTML = `
+                    <img src="${product.img}" class="w-16 h-16 object-cover rounded">
+                    <div class="flex-1 text-sm">
+                        <div class="font-medium">${product.title}</div>
+                        <div class="text-gray-500 text-xs">${formatPrice(product.price)}</div>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <button data-id="${id}" class="decrease text-gray-600">-</button>
+                        <div class="text-sm">${qty}</div>
+                        <button data-id="${id}" class="increase text-gray-600">+</button>
+                        <button data-id="${id}" class="remove text-red-500 ml-3">Remove</button>
+                    </div>
+                `;
+                itemsDiv.appendChild(el);
+            });
+            document.getElementById('cart-subtotal').innerText = formatPrice(subtotal);
+            updateCartCount(cart);
+        }
+
+        document.addEventListener('click', (e) => {
+            if (e.target.matches('.add-to-cart')) {
+                const id = e.target.dataset.id;
+                const cart = loadCart();
+                cart[id] = (cart[id] || 0) + 1;
+                saveCart(cart);
+                renderCartItems();
+            }
+            if (e.target.matches('#open-cart')) { renderCartItems(); openCart(); }
+            if (e.target.matches('#close-cart')) { closeCart(); }
+            if (e.target.matches('.increase')) {
+                const id = e.target.dataset.id; const cart = loadCart(); cart[id] = (cart[id]||0)+1; saveCart(cart); renderCartItems();
+            }
+            if (e.target.matches('.decrease')) {
+                const id = e.target.dataset.id; const cart = loadCart(); cart[id] = Math.max((cart[id]||0)-1,0); if(cart[id]===0) delete cart[id]; saveCart(cart); renderCartItems();
+            }
+            if (e.target.matches('.remove')) {
+                const id = e.target.dataset.id; const cart = loadCart(); delete cart[id]; saveCart(cart); renderCartItems();
+            }
+            if (e.target.matches('#checkout-btn')) {
+                document.getElementById('checkout-form').classList.remove('hidden');
+            }
+            if (e.target.matches('#cancel-checkout')) {
+                document.getElementById('checkout-form').classList.add('hidden');
+            }
+        });
+
+        document.getElementById('checkout-form')?.addEventListener('submit', (ev) => {
+            ev.preventDefault();
+            // Demo: clear cart and show confirmation
+            localStorage.removeItem(STORAGE_KEY);
+            renderCartItems();
+            document.getElementById('checkout-form').classList.add('hidden');
+            document.getElementById('order-confirm').classList.remove('hidden');
+            setTimeout(() => { document.getElementById('order-confirm').classList.add('hidden'); closeCart(); }, 2500);
+        });
+
+        // Init
+        renderProducts();
+        renderCartItems();
+
+        // Make the 'open-cart' button work by id
+        document.getElementById('open-cart').addEventListener('click', () => { renderCartItems(); openCart(); });
+        document.getElementById('close-cart').addEventListener('click', closeCart);
+    </script>
+</body>
+</html>
